@@ -11,13 +11,13 @@ from features import frame_vec, resample
 HERE = os.path.dirname(os.path.abspath(__file__))
 CSV_PATH = os.path.join(HERE, "words.csv")
 
-REC_SECONDS = 2.0     # must match WINDOW_MS in App.vue
+REC_SECONDS = 2.0     # must match WINDOW_MS (2000) in web/src/App.vue
 
 # Edit this list. Only add signs you have checked with a SASL source / Deaf signer.
 VOCAB = ["HELLO", "HOW-ARE-YOU", "FINE", "THANK-YOU", "PLEASE", "SORRY",
          "HELP", "WATER", "TOILET", "YES", "NO", "NONE"]
 
-SESSION = input("Session / signer name (e.g. newmi_1): ").strip() or "s1"
+SESSION = (input("Session / signer name (e.g. newmi_1): ").strip() or "s1").lower()
 
 hand_lm = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
     base_options=BaseOptions(model_asset_path=os.path.join(HERE, "models", "hand_landmarker.task")),
@@ -62,13 +62,14 @@ while True:
 
     label = VOCAB[current]
 
-    if recording:                              # keep every frame for exactly 1 second
+    if recording:                              # keep every frame for REC_SECONDS
         clip.append(frame_vec(left, right, pose))
         if time.time() - rec_start >= REC_SECONDS:
             recording = False
             writer.writerow([label, SESSION] + resample(clip).round(5).flatten().tolist())
             out.flush()
             saved[label] += 1
+
     h, w = frame.shape[:2]
     for hand, dot_colour in ((left, (255, 255, 0)), (right, (0, 255, 255))):
         for p in hand or []:                   # all 21 points of each hand
@@ -80,7 +81,7 @@ while True:
     colour = (0, 0, 255) if recording else (255, 255, 255)
     text = f"{label}  saved:{saved[label]}  {'REC ' + str(len(clip)) if recording else ''}"
     cv2.putText(frame, text, (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 1, colour, 2)
-    cv2.putText(frame, "r=record 1s  n=next  p=prev  q=quit", (10, frame.shape[0] - 15),
+    cv2.putText(frame, "r=record 2s  n=next  p=prev  q=quit", (10, frame.shape[0] - 15),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
     cv2.imshow("collect words", frame)
 
