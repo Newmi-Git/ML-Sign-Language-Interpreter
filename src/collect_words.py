@@ -15,7 +15,7 @@ REC_SECONDS = 2.0     # must match WINDOW_MS (2000) in web/src/App.vue
 
 # Edit this list. Only add signs you have checked with a SASL source / Deaf signer.
 VOCAB = ["HELLO", "HOW-ARE-YOU", "FINE", "THANK-YOU", "PLEASE", "SORRY",
-         "HELP", "WATER", "TOILET", "YES", "NO", "NONE"]
+         "HELP", "GOODBYE", "TOILET", "YES", "NO", "NONE"]
 
 SESSION = (input("Session / signer name (e.g. newmi_1): ").strip() or "s1").lower()
 
