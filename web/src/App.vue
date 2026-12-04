@@ -15,7 +15,7 @@ const SAY = {
   "PLEASE": "Please",
   "SORRY": "Sorry",
   "HELP": "Help me, please",
-  "WATER": "I need water",
+  "GOODBYE": "Goodbye",
   "TOILET": "Where is the toilet?",
   "YES": "Yes",
   "NO": "No",
