@@ -28,12 +28,12 @@ def hand_vec(hand):
 
 
 def body_vec(pose):
-    if not pose: return [0.0] * 12
+    if not pose: return [0.0] * 26
     mx = (pose[11].x + pose[12].x) / 2
     my = (pose[11].y + pose[12].y) / 2
     sw = np.hypot(pose[11].x - pose[12].x, pose[11].y - pose[12].y) or 1
     out = []
-    for i in (11, 12, 13, 14, 15, 16):   # shoulders, elbows, wrists
+    for i in (0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):   # nose, eyes, ears, mouth, shoulders, elbows, wrists
         out += [(pose[i].x - mx) / sw, (pose[i].y - my) / sw]
     return out
 

@@ -50,12 +50,15 @@ async function start() {
     status.value = "Loading models..."
     const fs = await FilesetResolver.forVisionTasks(WASM)
     hands = await HandLandmarker.createFromOptions(fs, {
-      baseOptions: { modelAssetPath: "/models/hand_landmarker.task" },
+      baseOptions: { modelAssetPath: "/models/hand_landmarker.task", delegate: "GPU" },
       runningMode: "VIDEO",
       numHands: 2,
+      minHandDetectionConfidence: 0.3,
+      minHandPresenceConfidence: 0.3,
+      minTrackingConfidence: 0.3,
     })
     pose = await PoseLandmarker.createFromOptions(fs, {
-      baseOptions: { modelAssetPath: "/models/pose_landmarker.task" },
+      baseOptions: { modelAssetPath: "/models/pose_landmarker.task", delegate: "GPU" },
       runningMode: "VIDEO",
     })
     video.value.srcObject = await navigator.mediaDevices.getUserMedia({
@@ -73,6 +76,7 @@ async function start() {
 
 function setMode(m) {
   mode.value = m
+  hands?.setOptions({ numHands: m === "words" ? 2 : 1})
   buffer = []
   lastLabel = null
   lastLetter = null
@@ -91,8 +95,10 @@ function dots(ctx, lms, W, H, colour) {
     ctx.fill()
   }
 }
-
+let lastVideoTime = -1
 function loop() {
+  if (video.value.currentTime === lastVideoTime) { requestAnimationFrame(loop); return }
+  lastVideoTime = video.value.currentTime
   const c = canvas.value
   const W = c.width
   const H = c.height
@@ -106,7 +112,7 @@ function loop() {
 
   const t = performance.now()
   const h = hands.detectForVideo(c, t)
-  const p = pose.detectForVideo(c, t)
+  const p = mode.value === "words" ? pose.detectForVideo(c, t) : { landmarks: [] }
 
   const frame = { left: null, right: null, pose: p.landmarks[0] ? pts(p.landmarks[0]) : null }
   h.landmarks.forEach((lm, i) => {
