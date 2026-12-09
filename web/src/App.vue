@@ -24,6 +24,8 @@ const SAY = {
 const video = ref(null)
 const canvas = ref(null)
 const status = ref("Press Start")
+const running = ref(false)    // camera and models are up
+const loading = ref(false)
 const mode = ref("words")      // "words" or "letters"
 const glosses = ref([])        // recognised word signs
 const text = ref("")           // spelled letters
@@ -46,6 +48,7 @@ let frameCount = 0
 let seqUntil = 0               // while a J/Z was just shown, ignore static letters
 
 async function start() {
+  loading.value = true
   try {
     status.value = "Loading models..."
     const fs = await FilesetResolver.forVisionTasks(WASM)
@@ -69,8 +72,11 @@ async function start() {
     canvas.value.height = video.value.videoHeight
     status.value = "Sign something"
     requestAnimationFrame(loop)
+    running.value = true
   } catch (e) {
     status.value = "Error: " + e.message
+  } finally {
+    loading.value = false
   }
 }
 
@@ -250,31 +256,152 @@ function clearAll() {
 </script>
 
 <template>
-  <main class="wrap">
-    <h1>SASL Recognition (prototype)</h1>
-    <video ref="video" hidden playsinline muted></video>
-    <canvas ref="canvas" width="640" height="480"></canvas>
-    <p class="status">{{ status }}</p>
-    <button @click="start">Start</button>
-    <button @click="setMode('words')" :disabled="mode === 'words'">Words</button>
-    <button @click="setMode('letters')" :disabled="mode === 'letters'">Letters</button>
+  <main class="page">
+    <header class="top">
+      <div>
+        <h1>Sign language to text</h1>
+        <p class="lede">Face the camera and sign. Recognised signs appear as captions.</p>
+      </div>
+      <div class="modes" role="group" aria-label="Recognition mode">
+        <button type="button" :aria-pressed="mode === 'words'" @click="mode !== 'words' && setMode('words')">
+          Word signs
+        </button>
+        <button type="button" :aria-pressed="mode === 'letters'" @click="mode !== 'letters' && setMode('letters')">
+          Fingerspelling
+        </button>
+      </div>
+    </header>
 
-    <h2>{{ mode === "words" ? "Signs" : "Spelling" }}</h2>
-    <p class="glosses" v-if="mode === 'words'">{{ glosses.map((g) => SAY[g] || g).join(" · ") || "-" }}</p>
-    <p class="glosses" v-else>{{ text || "-" }}</p>
-    <button @click="speak">Speak</button>
-    <button v-if="mode === 'letters'" @click="text += ' '">Space</button>
-    <button v-if="mode === 'letters'" @click="text = text.slice(0, -1)">Backspace</button>
-    <button @click="clearAll">Clear</button>
+    <section class="stage" aria-label="Camera and captions">
+      <div class="view">
+        <video ref="video" hidden playsinline muted></video>
+        <canvas ref="canvas" width="640" height="480"></canvas>
+        <span class="badge" :class="{ live: running }">{{ running ? "Live" : "Camera off" }}</span>
+        <div class="gate" v-if="!running">
+          <p v-if="status !== 'Press Start'" role="status">{{ status }}</p>
+          <button type="button" :disabled="loading" @click="start">
+            {{ loading ? "Starting…" : "Start camera" }}
+          </button>
+        </div>
+      </div>
 
+      <div class="captions" aria-live="polite">
+        <template v-if="mode === 'words'">
+          <p v-if="glosses.length" class="line">
+            <span v-for="(g, i) in glosses" :key="i" :class="{ latest: i === glosses.length - 1 }">{{ SAY[g] || g }}</span>
+          </p>
+          <p v-else class="empty">Signs will appear here.</p>
+        </template>
+        <template v-else>
+          <p v-if="text" class="line spelled">{{ text }}</p>
+          <p v-else class="empty">Hold a letter steady to add it.</p>
+        </template>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button type="button" class="primary" :disabled="mode === 'words' ? !glosses.length : !text.trim()" @click="speak">
+        Speak
+      </button>
+      <template v-if="mode === 'letters'">
+        <button type="button" @click="text += ' '">Space</button>
+        <button type="button" @click="text = text.slice(0, -1)">Backspace</button>
+      </template>
+      <button type="button" class="quiet" @click="clearAll">Clear</button>
+    </div>
+
+    <p class="hint">
+      {{ mode === "words"
+        ? "Sign one word, then pause before the next."
+        : "Hold each letter steady for about half a second. Use Space between words." }}
+    </p>
+    <p v-if="running" class="detail" :class="{ problem: /not reachable|Error/.test(status) }" :title="status" role="status">
+      {{ status }}
+    </p>
     <p class="note">Your video never leaves your device. Only hand and body points are sent to the server.</p>
   </main>
 </template>
 
 <style scoped>
-.wrap { max-width: 680px; margin: 0 auto; padding: 1rem; font-family: system-ui, sans-serif; }
-canvas { width: 100%; border-radius: 8px; background: #111; }
-button { margin: 0 0.5rem 0.5rem 0; padding: 0.5rem 1rem; }
-.glosses { font-size: 1.4rem; font-weight: 600; }
-.note { font-size: 0.8rem; opacity: 0.7; }
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  display: grid;
+  gap: 1.1rem;
+}
+
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
+h1 { margin: 0; font-size: clamp(1.7rem, 4.5vw, 2.4rem); line-height: 1.1; letter-spacing: -0.01em; }
+.lede { margin: 0.45rem 0 0; color: var(--muted); }
+
+/* mode switch */
+.modes { display: inline-flex; gap: 4px; padding: 4px; background: #dbe3ea; border-radius: 14px; }
+.modes button {
+  min-height: 40px; padding: 0 1rem; border: 0; border-radius: 10px;
+  background: transparent; color: var(--muted); font-weight: 700; cursor: pointer;
+}
+.modes button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(20, 32, 43, 0.18); }
+
+/* camera + captions are one unit, like a screen with subtitles under it */
+.stage { overflow: hidden; border-radius: 20px; background: var(--caption); }
+.view { position: relative; }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; background: #0b131a; }
+
+.badge {
+  position: absolute; z-index: 1; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.9rem; font-weight: 700;
+  color: #fff; background: rgba(15, 27, 38, 0.8);
+}
+.badge::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #8393a3; }
+.badge.live::before { background: var(--coral); }
+
+.gate {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1rem; padding: 1rem; text-align: center; color: #fff; background: rgba(15, 27, 38, 0.84);
+}
+.gate p { margin: 0; max-width: 40ch; }
+
+.captions { display: flex; align-items: center; min-height: 6.75rem; padding: 1.1rem 1.5rem 1.4rem; }
+.captions p { margin: 0; }
+.line {
+  color: #fff; font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 700; line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.line span { margin-right: 0.6em; }
+.line .latest { color: var(--marigold); }
+.line.spelled { white-space: pre-wrap; letter-spacing: 0.08em; }
+.empty { color: #9fb0bf; font-size: 1.15rem; }
+
+/* controls */
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.actions button, .gate button {
+  min-height: 46px; padding: 0 1.2rem; border: 1.5px solid var(--ink); border-radius: 12px;
+  background: transparent; color: var(--ink); font-weight: 700; cursor: pointer;
+}
+.actions .primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+.actions .quiet { margin-left: auto; border-color: transparent; color: var(--muted); }
+.gate button { background: var(--marigold); border-color: var(--marigold); color: var(--caption); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+.gate button:focus-visible { outline-color: #fff; }
+
+@media (hover: hover) {
+  .actions button:not(:disabled):hover { background: rgba(20, 32, 43, 0.07); }
+  .actions .primary:not(:disabled):hover { background: var(--cobalt-dark); }
+  .modes button[aria-pressed="false"]:hover { color: var(--ink); }
+  .gate button:not(:disabled):hover { filter: brightness(1.06); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color 0.15s, color 0.15s; }
+}
+
+/* small print */
+.hint { margin: 0; color: var(--muted); }
+.detail {
+  margin: 0; font-size: 0.85rem; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.detail.problem { color: #b3261e; font-weight: 700; white-space: normal; }
+.note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--muted); }
 </style>

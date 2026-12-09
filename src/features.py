@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 import numpy as np
 
 
@@ -28,19 +29,21 @@ def hand_vec(hand):
 
 
 def body_vec(pose):
-    if not pose: return [0.0] * 26
+    if not pose: return [0.0] * 12
     mx = (pose[11].x + pose[12].x) / 2
     my = (pose[11].y + pose[12].y) / 2
     sw = np.hypot(pose[11].x - pose[12].x, pose[11].y - pose[12].y) or 1
     out = []
-    for i in (0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):   # nose, eyes, ears, mouth, shoulders, elbows, wrists
+    for i in (11, 12, 13, 14, 15, 16):   # shoulders, elbows, wrists
         out += [(pose[i].x - mx) / sw, (pose[i].y - my) / sw]
     return out
 
 
-def frame_vec(left, right, pose):         # 63 + 63 + 12 = 138
+def frame_vec(left, right, pose):        # 63 + 63 + 26 = 152
     return hand_vec(left) + hand_vec(right) + body_vec(pose)
 
 def resample(frames, T=30):
     idx = np.linspace(0, len(frames) - 1, T).round().astype(int)
     return np.array([frames[i] for i in idx], dtype=np.float32)
+
+RAW_FRAME = 152

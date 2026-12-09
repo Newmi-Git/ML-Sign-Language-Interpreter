@@ -1,35 +1,24 @@
-@import './base.css';
-
-#app {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  font-weight: normal;
+/* design tokens */
+:root {
+  --fog: #eaeff3;        /* page */
+  --ink: #14202b;        /* text, outlines */
+  --muted: #52606d;      /* secondary text */
+  --cobalt: #2b4ee6;     /* main action */
+  --cobalt-dark: #2140c4;
+  --caption: #0f1b26;    /* camera and caption panel */
+  --marigold: #ffc93c;   /* newest caption word, start button */
+  --coral: #ff5a4d;      /* live indicator */
+  color-scheme: light;
 }
 
-a,
-.green {
-  text-decoration: none;
-  color: hsla(160, 100%, 37%, 1);
-  transition: 0.4s;
-  padding: 3px;
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fog);
+  color: var(--ink);
+  font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
 }
 
-@media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
-  }
-}
-
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
-  }
-
-  #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
-  }
-}
+button { font: inherit; }
